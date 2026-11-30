@@ -201,7 +201,8 @@ function interact(e,dt){// e = Spieler oder Mitarbeiter
  for(const t of TABLES){const c=t.busy;if(!c||c.st!=='pay')continue;if(dist(e,t)<(t.w||96)/2+45){payTable(t,c,e);break}}
  if(e.role==='waiter'&&COUNTER.stack>0&&dist(e,WPICK)<50&&(e.kind==='pz'||!e.carry.length)&&e.carry.length<4){e.wt=(e.wt||0)-dt;if(e.wt<=0){e.wt=.15;COUNTER.stack--;e.carry.push(1);e.kind='pz'}}
  // Müll aufheben
- for(const t of TABLES){if(!has(t.need)||!t.trash)continue;if(dist(e,t)<75&&(e.kind==='trash'||!e.carry.length)&&e.carry.length<cap){e.tt=(e.tt||0)-dt;if(e.tt<=0){e.tt=.15;t.trash--;e.carry.push(1);e.kind='trash';if(e.isMe)sfx('pick')}}}
+ const mayTrash=e.isMe||e.role==='cleaner'||(e.role==='waiter'&&e.mayClean)||e.kind==='trash';
+ for(const t of TABLES){if(!mayTrash||!has(t.need)||!t.trash)continue;if(dist(e,t)<75&&(e.kind==='trash'||!e.carry.length)&&e.carry.length<cap){e.tt=(e.tt||0)-dt;if(e.tt<=0){e.tt=.15;t.trash--;e.carry.push(1);e.kind='trash';if(e.isMe)sfx('pick')}}}
  if(e.kind==='trash'&&e.carry.length&&dist(e,BIN)<60){e.bt=(e.bt||0)-dt;if(e.bt<=0){e.bt=.08;e.carry.pop();if(e.isMe)sfx('drop');if(!e.carry.length)e.kind='pz'}}}
 function collectMoney(dt){const MR=60+lv('magnet')*45;const spots=[['c',COUNTER.money],['d',DRIVE.money],['y',DELIV.money],['i',ICE.money]];for(const [k,p] of spots){if(moneyPiles[k]>0&&dist(me,p)<MR){const n=Math.min(moneyPiles[k],Math.max(1,Math.ceil(moneyPiles[k]/12)));moneyPiles[k]-=n;flyers.push({x:p.x,y:p.y,v:n,t:0});}}
  for(const t of TABLES){if(t.money>0&&dist(me,t)<80+lv('magnet')*45){flyers.push({x:t.x,y:t.y,v:t.money,t:0});t.money=0}}}
@@ -220,7 +221,15 @@ function update(dt){
   if(w.role==='cashier'){nav(w,COUNTER.reg.x,COUNTER.reg.y,s,dt)}
   else if(w.role==='waiter'){const wi=workers.filter(q=>q.role==='waiter').indexOf(w);const pays=TABLES.filter(t=>t.busy&&t.busy.st==='pay'),ords=TABLES.filter(t=>t.busy&&t.busy.st==='order'&&t.busy.got<t.busy.want);
    const pt=pays[wi%Math.max(1,pays.length)]&&pays.length>wi?pays[wi]:pays[0],ot=ords.length>wi?ords[wi]:ords[0];
-   if(w.carry.length&&w.kind==='pz'&&ot)nav(w,ot.x+(ot.w||96)/2+22,ot.y,s,dt);else if(pt&&(!ot||!w.carry.length||Math.random()<.5))nav(w,pt.x+(pt.w||96)/2+22,pt.y,s,dt);else if(ot&&COUNTER.stack>0)nav(w,WPICK.x,WPICK.y,s,dt);else nav(w,300+wi*40,620,s,dt);interact(w,dt)}
+   // feste Reihenfolge (kein Zufall pro Bild mehr -> kein Hin-und-her-Zappeln)
+   const noCleaner=!workers.some(q=>q.role==='cleaner');w.mayClean=noCleaner&&!pays.length&&!ords.length&&!(w.kind==='pz'&&w.carry.length);
+   const dirty=w.mayClean?TABLES.filter(t=>t.trash>0&&has(t.need)):[];
+   if(w.kind==='trash'&&w.carry.length){if(w.carry.length>=4||!dirty.length||pays.length||ords.length)nav(w,BIN.x+40,BIN.y,s,dt);else nav(w,dirty[0].x+60,dirty[0].y,s,dt)}
+   else if(w.carry.length&&w.kind==='pz'&&ot)nav(w,ot.x+(ot.w||96)/2+22,ot.y,s,dt);
+   else if(pt)nav(w,pt.x+(pt.w||96)/2+22,pt.y,s,dt);
+   else if(ot&&COUNTER.stack>0&&(!w.carry.length||w.kind==='pz'))nav(w,WPICK.x,WPICK.y,s,dt);
+   else if(dirty.length&&!w.carry.length){const t=dirty[wi%dirty.length];nav(w,t.x+60,t.y,s,dt)}
+   else nav(w,300+wi*40,620,s,dt);interact(w,dt)}
   else if(w.role==='cashier2'){nav(w,DRIVE.reg.x-10,DRIVE.reg.y+40,s,dt)}
   else if(w.role==='icer'){const ii=workers.filter(q=>q.role==='icer').indexOf(w);const ready=ICEM.some(m=>has(m.need)&&m.stack>0);
    if(ii===0&&iceCusts.some(c=>c.st==='queue')&&ICE.stack>0&&!w.carry.length)nav(w,ICE.reg.x,ICE.reg.y,s,dt);
