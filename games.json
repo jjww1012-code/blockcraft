@@ -623,24 +623,6 @@
   "badge": "Neu"
  },
  {
-  "id": "sturm-royale",
-  "title": "Sturm Royale",
-  "emoji": "🪂",
-  "path": "sturm-royale/",
-  "desc": "Sturm Royale 4.0: echte 3D-Figuren, Autos und Hochhäuser, richtig gebaute Häuser mit Zimmern, Treppen und Möbeln, riesige Insel, 9 Waffen, Bauen in Holz, Stein & Metall, Sprinten und Versorgungskisten.",
-  "players": "1–16 + Bots",
-  "tags": [
-   "Online",
-   "3D",
-   "Bots"
-  ],
-  "colors": [
-   "#7d3cff",
-   "#ffb300"
-  ],
-  "badge": "Update"
- },
- {
   "id": "snake-io",
   "title": "Snake.io",
   "emoji": "🐍",

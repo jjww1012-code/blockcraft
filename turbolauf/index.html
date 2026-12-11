@@ -19,8 +19,8 @@
 <body>
 <canvas id="cv3"></canvas><div id="hud"><div id="hS">0</div><div id="hC">🪙 0</div></div><div id="pw"></div><div id="bigT"></div><button class="k-btn-float" id="pause">⏸</button>
 <script src="../shared/three.min.js"></script>
-<script src="../sturm-royale/assets/GLTFLoader.js"></script>
-<script src="../sturm-royale/assets/SkeletonUtils.js"></script>
+<script src="../shared/assets3d/GLTFLoader.js"></script>
+<script src="../shared/assets3d/SkeletonUtils.js"></script>
 <script src="../shared/kit.js"></script>
 <script>
 'use strict';
@@ -44,7 +44,7 @@ for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(4,SEG*6),ne
  const g=new THREE.Mesh(new THREE.PlaneGeometry(40,SEG*6),M(0x6fbf4a));g.rotation.x=-PI/2;g.position.set(s*24.5,-.01,0);scene.add(g);road.userData['g'+s]=g}
 /* ---------- Modelle ---------- */
 const MODELS={};function loadAll(done){const L=new THREE.GLTFLoader(),fs=[...new Set(CHARS.map(c=>c.f)),'taxi','van','truck','sedan','barrel','crate','building_a','building_c','building_e','building_g','skyscraper_a','skyscraper_b'];let n=0;
- fs.forEach(f=>L.load('../sturm-royale/assets/m/'+f+'.glb',g=>{g.scene.updateMatrixWorld(true);let b=new THREE.Box3().setFromObject(g.scene);const bb=new THREE.Box3(),v=new THREE.Vector3();let nb=0;g.scene.traverse(o=>{if(o.isBone){o.getWorldPosition(v);bb.expandByPoint(v);nb++}});if(nb>3){const h=(bb.max.y-bb.min.y)*1.13;b=new THREE.Box3(new THREE.Vector3(bb.min.x,bb.min.y,bb.min.z),new THREE.Vector3(bb.max.x,bb.min.y+h,bb.max.z))}
+ fs.forEach(f=>L.load('../shared/assets3d/m/'+f+'.glb',g=>{g.scene.updateMatrixWorld(true);let b=new THREE.Box3().setFromObject(g.scene);const bb=new THREE.Box3(),v=new THREE.Vector3();let nb=0;g.scene.traverse(o=>{if(o.isBone){o.getWorldPosition(v);bb.expandByPoint(v);nb++}});if(nb>3){const h=(bb.max.y-bb.min.y)*1.13;b=new THREE.Box3(new THREE.Vector3(bb.min.x,bb.min.y,bb.min.z),new THREE.Vector3(bb.max.x,bb.min.y+h,bb.max.z))}
   MODELS[f]={g,size:b.getSize(new THREE.Vector3()),center:b.getCenter(new THREE.Vector3()),min:b.min.clone()};if(++n===fs.length)done()},undefined,()=>{if(++n===fs.length)done()}))}
 function prop(f,h){const M2=MODELS[f];if(!M2)return new THREE.Group();const g=new THREE.Group(),m=M2.g.scene.clone(true),s=h/M2.size.y;m.scale.setScalar(s);m.position.set(-M2.center.x*s,-M2.min.y*s,-M2.center.z*s);g.add(m);m.traverse(o=>{if(o.isMesh){o.castShadow=true}});return g}
 let P=null;// Spielerfigur
