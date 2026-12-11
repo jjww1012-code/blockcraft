@@ -150,7 +150,7 @@ function startMatch(cfg) {
   const me = App.match.me; App.lookYaw = me.yaw;
   $('lobby').classList.add('hide'); $('hud').classList.remove('hide'); $('endM').classList.add('hide');
   $('score').classList.toggle('hide', !App.match.mode.arena);
-  if (I.touch) $('tc').classList.remove('hide'); else I.lock(cv);
+  if (I.touch) { $('tc').classList.remove('hide'); requestAnimationFrame(() => BB.placeTop && BB.placeTop()); } else I.lock(cv);
   $('feed').innerHTML = '';
   buildHotbar(); buildBuildBar(); renderMats();
   if (App.match.mode.br) App.big('🐋 Der Wolkenwal fliegt los!<small>' + (I.touch ? 'Tippe auf „Abspringen“' : 'Drück die Leertaste zum Abspringen') + '</small>', 4);
@@ -244,7 +244,7 @@ function renderMats() {
 }
 /* ---------- Touch-Steuerung ---------- */
 const TC = { stick: { id: null, x: 0, y: 0, sx: 0, sy: 0 }, look: { id: null, x: 0, y: 0 }, fire: false, aim: false, jump: false, crouch: false, dx: 0, dy: 0 };
-const tbtn = (id, txt, css, on, off) => { const b = document.createElement('button'); b.className = 'tb'; b.id = id; b.innerHTML = txt; Object.assign(b.style, css); $('tc').appendChild(b); b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); on && on(e); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('on'); off && off(e); }, { passive: false }); b.addEventListener('touchcancel', () => { b.classList.remove('on'); off && off(); }); return b; };
+const tbtn = (id, txt, css, on, off) => { const b = document.createElement('button'); b.className = 'tb'; b.id = id; b.innerHTML = txt; b._css = css; Object.assign(b.style, css); $('tc').appendChild(b); b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); on && on(e); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('on'); off && off(e); }, { passive: false }); b.addEventListener('touchcancel', () => { b.classList.remove('on'); off && off(); }); return b; };
 if (I.touch) {
   const R0 = 'max(16px,env(safe-area-inset-right))';
   tbtn('tFire', '🔫', { right: 'calc(' + R0 + ' + 18px)', bottom: '170px', width: '86px', height: '86px', fontSize: '34px' }, () => { TC.fire = true; TC.fireDown = true; }, () => TC.fire = false);
@@ -258,6 +258,10 @@ if (I.touch) {
   tbtn('tDrop', '🪂 Abspringen', { left: '50%', top: '60%', transform: 'translateX(-50%)', width: '180px', height: '60px', borderRadius: '30px', fontSize: '18px', display: 'none' }, () => { TC.jump = true; setTimeout(() => TC.jump = false, 200); });
   tbtn('tMap', '🗺️', { right: 'calc(' + R0 + ' + 160px)', top: 'max(12px,env(safe-area-inset-top))', width: '46px', height: '46px' }, () => toggleMap());
   tbtn('tPause', '⏸', { right: 'calc(' + R0 + ' + 210px)', top: 'max(12px,env(safe-area-inset-top))', width: '46px', height: '46px' }, () => pause(true));
+  const layoutTouch = () => { const sc = BB.clamp(innerHeight / 760, .58, 1); document.querySelectorAll('#tc .tb').forEach(b => { for (const k in b._css) { const v = b._css[k]; b.style[k] = typeof v === 'string' && k !== 'display' ? v.replace(/(\d+(?:\.\d+)?)px/g, (m, n) => Math.round(n * sc) + 'px') : v; } }); placeTop(); };
+  const placeTop = () => { const r = $('mm').getBoundingClientRect(); if (!r.width) return; const mp = $('tMap'), pz = $('tPause'); if (!mp) return; const w = mp.offsetWidth || 46; mp.style.right = Math.round(innerWidth - r.left + 8) + 'px'; pz.style.right = Math.round(innerWidth - r.left + 16 + w) + 'px'; mp.style.top = pz.style.top = Math.round(r.top) + 'px'; };
+  BB.placeTop = placeTop;
+  layoutTouch(); addEventListener('resize', layoutTouch);
   const sb = $('stickB'), sk = $('stickK');
   cv.addEventListener('touchstart', e => {
     if (App.mode !== 'match') return; e.preventDefault();
@@ -449,7 +453,7 @@ function updateHUD(dt) {
   // Aktion
   const act = App.actTarget = findAction(m);
   const pr2 = $('prompt'); pr2.classList.toggle('hide', !act); if (act) pr2.innerHTML = (I.touch ? '' : '<kbd>E</kbd>') + act.t;
-  if (I.touch) { $('tAct').style.display = act ? '' : 'none'; $('tDrop').style.display = me.state === 'bus' ? '' : 'none'; }
+  if (I.touch) { $('tAct').style.display = $('tAct')._css.display = act ? '' : 'none'; $('tDrop').style.display = $('tDrop')._css.display = me.state === 'bus' ? '' : 'none'; }
   // Zuschauen
   const sp2 = $('spec'); const specOn = !me.alive && App.spec; sp2.classList.toggle('hide', !(!me.alive && m.phase !== 'end'));
   if (!me.alive) sp2.innerHTML = `<span class="pill">👀 ${specOn ? esc(App.spec.name) : '—'}</span>${m.mode.arena ? '' : '<button class="pri" id="specLeave">🏠 Lobby</button>'}`;

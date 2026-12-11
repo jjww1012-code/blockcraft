@@ -488,8 +488,8 @@ class Match {
     a.useT -= dt;
     if (a.useT <= 0) {
       const s = a.useItem, HL = BB.HEALS[s.h];
-      if (HL.hp) a.hp = Math.min(Math.max(a.hp, HL.cap), Math.min(HL.cap, a.hp + HL.hp));
-      if (HL.sh) a.sh = Math.min(Math.max(a.sh, HL.cap), Math.min(HL.cap, a.sh + HL.sh));
+      if (HL.hp && a.hp < HL.cap) a.hp = Math.min(HL.cap, a.hp + HL.hp);
+      if (HL.sh && a.sh < HL.cap) a.sh = Math.min(HL.cap, a.sh + HL.sh);
       a.hp = Math.min(100, a.hp); a.sh = Math.min(100, a.sh);
       s.n--; if (s.n <= 0) { const i = a.inv.slots.indexOf(s); if (i >= 0) a.inv.slots[i] = null; if (a === this.me) a.inv.sel = 0; }
       if (a === this.me || a.bot) BB.snd('heal', this.distTo(a.pos));
