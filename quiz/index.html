@@ -28,7 +28,7 @@ const Q=[
 let nBots=3,nQ=10,diff=1,root=null;
 const E=K.TG({game:'quiz',max:10,
  setup(ps,o){const qs=K.shuffle(Q.map((q,i)=>i)).slice(0,o.n||nQ);return{pl:ps.map(p=>({id:p.id,name:p.name,sc:0,ans:null,at:0,last:0,streak:0})),qs,qi:-1,phase:'pre',t0:0,log:'',diff:o.diff??diff}},
- actors:G=>G.phase==='q'?G.pl.filter(p=>p.ans==null).map(p=>p.id):[],over:G=>G.phase==='end',
+ actors:G=>G.phase==='q'?G.pl.filter(p=>p.ans==null).map(p=>p.id):[],over:G=>G.phase==='end',noSave:true,
  view(G,pid){const me=G.pl.findIndex(p=>p.id===pid);const q=G.qi>=0?Q[G.qs[G.qi]]:null;return{me,phase:G.phase,qi:G.qi,n:G.qs.length,q:q?{t:q[0],cat:q[5],opts:G.opts}:null,left:Math.max(0,15-(Date.now()-G.t0)/1000),correct:G.phase==='rev'?G.opts.indexOf(q[1]):-1,pl:G.pl.map((p,i)=>({name:p.name,sc:p.sc,done:p.ans!=null,ans:G.phase==='rev'||i===me?p.ans:null,last:p.last,streak:p.streak}))}},
  act(G,pid,a){if(a.k==='go'&&G.phase==='pre'){next(G);return true}const p=G.pl.find(q=>q.id===pid);if(!p||G.phase!=='q'||p.ans!=null)return false;p.ans=a.i;p.at=(Date.now()-G.t0)/1000;if(G.pl.every(q=>q.ans!=null))reveal(G);return true},
  bot(G,pid){const q=Q[G.qs[G.qi]];const acc=[.45,.65,.85][G.diff];const ok=Math.random()<acc;let i=G.opts.indexOf(q[1]);if(!ok)i=K.pick([0,1,2,3].filter(k=>k!==i));return{k:'ans',i}},

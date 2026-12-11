@@ -46,7 +46,7 @@ K.show=id=>{for(const k in screens)screens[k].classList.toggle('show',k===id);K.
 K.hideAll=()=>K.show(null);
 K.chips=(id,opts,val,on)=>{setTimeout(()=>{const el=K.$(id);if(!el)return;el.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(q=>q.classList.toggle('on',q===b));K.sfx('click');on(isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v)}});return`<div class="k-chips" id="${id}">${opts.map(([v,t])=>`<button data-v="${v}" class="${v==val?'on':''}">${t}</button>`).join('')}</div>`};
 /* Standard-Menü. cfg: {title,emoji,sub,body,solo:[{t,f}],online:{game,max,onStart},help,back:true} */
-K.menu=cfg=>{const el=K.screen('menu',`<a class="k-back" href="../">← Alle Spiele</a>${cfg.emoji?`<div class="k-emoji">${cfg.emoji}</div>`:''}<h1 class="k-title">${cfg.title}</h1>${cfg.sub?`<div class="k-sub">${cfg.sub}</div>`:''}
+K.menu=cfg=>{const sv=K._tg&&K._tg.saved();if(sv)cfg=Object.assign({},cfg,{solo:[{t:'▶ Weiterspielen'+(sv.label?' · '+K.esc(sv.label):''),f:()=>K._tg.resume()}].concat(cfg.solo||[])});const el=K.screen('menu',`<a class="k-back" href="../">← Alle Spiele</a>${cfg.emoji?`<div class="k-emoji">${cfg.emoji}</div>`:''}<h1 class="k-title">${cfg.title}</h1>${cfg.sub?`<div class="k-sub">${cfg.sub}</div>`:''}
  ${cfg.noName?'':`<div class="k-box"><input id="k-name" maxlength="14" placeholder="Dein Name" value="${K.esc(K.name())}"></div>`}
  ${cfg.body||''}
  ${(cfg.solo||[]).map((b,i)=>`<button class="${i?'':'pri k-big'}" id="k-solo${i}">${b.t}</button>`).join('')}
@@ -84,11 +84,20 @@ K.suitCol=s=>s==='♥'||s==='♦'?'#e03131':'#111';
  def: {game,max,minPlayers,seats, setup(players,opts)->G, view(G,pid)->v, act(G,pid,a)->bool, bot(G,pid)->a|null, actors(G)->[pid], over(G)->bool, render(v,send), botDelay}
 */
 (function(){const K=window.K;
-K.TG=function(def){const E={def,G:null,room:null,host:true,players:[],me:K.uid(),timers:[]};
+K.TG=function(def){const E={def,G:null,room:null,host:true,players:[],me:K.uid(),timers:[]};K._tg=E;
+ /* Automatisches Speichern von Spielen gegen Bots (pro Spiel ein Spielstand) */
+ const SK='tg_save_'+((location.pathname.split('/').filter(Boolean).slice(-2,-1)[0])||'spiel');
+ const isOver=G=>!!(def.over?def.over(G):(G.winner!=null&&G.winner!==''&&G.winner!==false));
+ E.save=()=>{try{if(E.room||!E.G||def.noSave)return;if(isOver(E.G)){localStorage.removeItem(SK);return}localStorage.setItem(SK,JSON.stringify({v:1,G:E.G,players:E.players,label:def.saveLabel?def.saveLabel(E.G):'',t:Date.now()}))}catch(e){}};
+ E.saved=()=>{try{const s=JSON.parse(localStorage.getItem(SK)||'null');return s&&s.G&&s.players?s:null}catch(e){return null}};
+ E.clearSave=()=>{try{localStorage.removeItem(SK)}catch(e){}};
+ E.resume=()=>{const s=E.saved();if(!s)return;E.timers.forEach(clearTimeout);E.timers=[];E.host=true;E.room=null;
+  const old=(s.players.find(p=>!p.bot)||{}).id;E.players=s.players;E.G=s.G;if(old&&old!==E.me){const re=JSON.stringify(E.G).split(JSON.stringify(old)).join(JSON.stringify(E.me));E.G=JSON.parse(re);E.players.forEach(p=>{if(p.id===old)p.id=E.me})}
+  try{def.resume&&def.resume(E.G,E)}catch(e){console.error(e)}K.hideAll();E.push();K.toast('💾 Spielstand geladen')};
  E.send=a=>{if(E.host)E.apply(E.me,a);else if(E.room)E.room.send({t:'a',a})};
  E.apply=(pid,a)=>{if(!E.G)return;let ok=false;try{ok=def.act(E.G,pid,a)}catch(err){console.error(err)}if(ok!==false)E.push()};
  E.later=(ms,fn)=>{const t=setTimeout(()=>{E.timers=E.timers.filter(q=>q!==t);if(!E.G)return;fn();E.push()},ms);E.timers.push(t)};
- E.push=()=>{const G=E.G;if(!G)return;for(const p of E.players){if(p.bot)continue;const v=def.view(G,p.id);if(p.id===E.me)def.render(v,E.send);else if(E.room)E.room.sendTo(p.id,{t:'v',v})}E.schedBots()};
+ E.push=()=>{const G=E.G;if(!G)return;E.save();for(const p of E.players){if(p.bot)continue;const v=def.view(G,p.id);if(p.id===E.me)def.render(v,E.send);else if(E.room)E.room.sendTo(p.id,{t:'v',v})}E.schedBots()};
  let botT=null;E.schedBots=()=>{clearTimeout(botT);const G=E.G;if(!G||(def.over&&def.over(G)))return;const acts=(def.actors?def.actors(G):[]).filter(id=>{const p=E.players.find(q=>q.id===id);return p&&p.bot});if(!acts.length)return;
   botT=setTimeout(()=>{if(E.G!==G)return;for(const id of acts){const a=def.bot(G,id);if(a!=null){E.apply(id,a);return}}},def.botDelay?def.botDelay(G):900+Math.random()*500)};
  E.start=(players,opts)=>{E.timers.forEach(clearTimeout);E.timers=[];E.players=players;E.G=def.setup(players,opts||{},E);K.hideAll();E.push()};

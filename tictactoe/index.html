@@ -36,7 +36,7 @@ function aiMove(S,v,p,lvl){const free=[];for(let i=0;i<S.b.length;i++)if(!S.b[i]
 /* ---------- Spielmotor ---------- */
 const E=K.TG({game:'tictactoe',max:2,seats:()=>2,
  setup(ps,o){const v=o.variant||'classic';return{pl:ps.map(p=>({id:p.id,name:p.name})),v,b:Array(VARS[v].n**2).fill(0),h:[[],[]],turn:0,first:0,win:null,draw:false,score:[0,0,0],round:1,local:!!o.local,last:-1,gone:-1,moves:0}},
- actors:G=>G.win||G.draw?[]:[G.pl[G.turn].id],over:G=>false,
+ actors:G=>G.win||G.draw?[]:[G.pl[G.turn].id],over:G=>false,noSave:true,
  view(G,pid){let me=G.pl.findIndex(p=>p.id===pid);if(G.local)me=G.turn;return{me,b:G.b,h:G.h,v:G.v,turn:G.turn,win:G.win,draw:G.draw,score:G.score,round:G.round,names:G.pl.map(p=>p.name),local:G.local,last:G.last,gone:G.gone,moves:G.moves,old:VARS[G.v].max&&G.h[G.turn].length>=VARS[G.v].max?G.h[G.turn][0]:-1}},
  act(G,pid,a){const i=G.pl.findIndex(p=>p.id===pid);
   if(a.next){if(!(G.win||G.draw))return false;G.first=1-G.first;G.turn=G.first;G.b=Array(VARS[G.v].n**2).fill(0);G.h=[[],[]];G.win=null;G.draw=false;G.round++;G.last=-1;G.gone=-1;G.moves=0;return true}

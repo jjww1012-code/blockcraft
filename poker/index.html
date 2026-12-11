@@ -43,7 +43,7 @@ function equity(hole,board,nOpp,N=220){if(nOpp<1)return 1;const used=new Set([..
 const PERS=[{n:'vorsichtig',loose:-.06,agg:.6,bluff:.03},{n:'normal',loose:0,agg:1,bluff:.06},{n:'wild',loose:.08,agg:1.5,bluff:.14},{n:'clever',loose:-.02,agg:1.2,bluff:.09}];
 const E=K.TG({game:'poker',max:8,
  setup(ps,o){const G={pl:ps.map((p,i)=>({id:p.id,name:p.name,chips:o.chips||1000,cards:[],bet:0,tot:0,fold:false,allin:false,acted:false,out:false,last:'',bot:!!p.bot,pers:i%PERS.length})),dealer:-1,sb:Math.max(5,Math.round((o.chips||1000)/100)),hand:0,log:'Willkommen am Tisch!',winner:null,show:false,board:[],phase:'bet',start:o.chips||1000};newHand(G);return G},
- actors:G=>G.winner||G.phase!=='bet'?[]:[G.pl[G.turn].id],over:G=>!!G.winner,
+ actors:G=>G.winner||G.phase!=='bet'?[]:[G.pl[G.turn].id],over:G=>!!G.winner,resume:G=>{if(G.phase==='run'){G.phase='bet';advance(G,true)}else if(G.phase==='end'){for(const p of G.pl)if(p.chips<=0&&!p.out)p.out=true;newHand(G)}},
  view(G,pid){const me=G.pl.findIndex(p=>p.id===pid);const P=G.pl[me];let mine='';if(P&&P.cards.length===2&&!P.fold)mine=HN[evalN([...P.cards,...G.board])[0]];
   return{me,hand:G.hand,pl:G.pl.map((p,i)=>({name:p.name,chips:p.chips,bet:p.bet,fold:p.fold,allin:p.allin,out:p.out,last:p.last,cards:i===me||(G.show&&!p.fold&&!p.out)?p.cards:p.cards.length&&!p.fold?[null,null]:[],win:p.win||0,hn:p.hn||'',hl:G.show?p.hl||[]:[]})),board:G.board,bhl:G.bhl||[],pot:G.pl.reduce((s,p)=>s+p.tot,0),turn:G.turn,dealer:G.dealer,phase:G.phase,log:G.log,toCall:P?Math.max(0,G.bet-P.bet):0,minRaise:G.bet+G.minR,bet:G.bet,winner:G.winner,sb:G.sb,mine,street:G.street}},
  act(G,pid,a){if(G.phase!=='bet')return false;const i=G.pl.findIndex(p=>p.id===pid);if(i!==G.turn)return false;const p=G.pl[i],toCall=G.bet-p.bet;

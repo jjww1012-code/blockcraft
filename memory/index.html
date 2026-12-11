@@ -23,7 +23,7 @@ const emojis=t=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter
 const E=K.TG({game:'memory',max:4,
  setup(ps,o){const n=o.size||20,ems=K.shuffle(emojis(o.theme||'tiere')).slice(0,n/2);const cards=K.shuffle([...ems,...ems].map((e,i)=>({e,id:i})));
   return{pl:ps.map(p=>({id:p.id,name:p.name,bot:!!p.bot,pts:0})),cards,state:cards.map(()=>0),open:[],turn:0,moves:0,t0:Date.now(),tEnd:0,local:!!o.local,solo:ps.length===1,mem:{},size:n,theme:o.theme,last:null,lock:0}},
- actors:G=>G.lock||done(G)?[]:[G.pl[G.turn].id],over:G=>done(G),
+ actors:G=>G.lock||done(G)?[]:[G.pl[G.turn].id],over:G=>done(G),resume:G=>{if(G.lock){G.open=[];G.lock=0;G.turn=(G.turn+1)%G.pl.length}},
  view(G,pid){let me=G.pl.findIndex(p=>p.id===pid);if(G.local)me=G.turn;return{me,cards:G.cards.map((c,i)=>G.state[i]||G.open.includes(i)?c.e:null),state:G.state,open:G.open,turn:G.turn,pl:G.pl.map(p=>({name:p.name,pts:p.pts,bot:p.bot})),moves:G.moves,t0:G.t0,tEnd:G.tEnd,done:done(G),solo:G.solo,local:G.local,size:G.size,last:G.last,lock:G.lock}},
  act(G,pid,a){const i=G.pl.findIndex(p=>p.id===pid);if(G.lock||done(G))return false;if(!G.local&&i!==G.turn)return false;const c=a.c|0;if(c<0||c>=G.cards.length||G.state[c]||G.open.includes(c)||G.open.length>=2)return false;
   G.open.push(c);for(const p of G.pl)if(p.bot)rememberFor(G,c);if(G.open.length===2){G.moves++;const [a1,b1]=G.open;if(G.cards[a1].e===G.cards[b1].e){G.state[a1]=G.state[b1]=G.turn+1;G.pl[G.turn].pts++;G.last='match';G.lock=1;E.later(650,()=>{G.open=[];G.lock=0;if(done(G))G.tEnd=Date.now()})}

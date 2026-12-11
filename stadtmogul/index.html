@@ -31,7 +31,7 @@ const CM=[['Du findest 50 € im Sofa',50],['Geburtstag! Alle zahlen dir je 10 �
 let nBots=K.store.get('sm_bots',3),rounds=K.store.get('sm_rounds',30),parkPot=K.store.get('sm_park',true),root=null,modal=null,curV=null,curSend=null,lastLog='',lastWin=null,shownPos=[],animT=null,diceAnim=0,lastDice='',tradeDraft=null;
 const E=K.TG({game:'mogul',max:6,
  setup(ps,o){return{pl:ps.map((p,i)=>({id:p.id,name:p.name,c:PCOL[i%6],tok:TOK[i%6],pos:0,m:1500,jail:0,out:false,dbl:0,free:0,bot:!!p.bot})),own:{},hs:{},mort:{},turn:0,phase:'roll',dice:[0,0],rolls:0,log:['Willkommen in Stadtmogul! Jeder startet mit 1500 €.'],winner:null,round:1,maxR:o.rounds||30,card:null,pot:0,park:o.park!==false,offer:null}},
- actors:G=>G.winner?[]:G.phase==='trade'?[G.pl[G.offer.to].id]:[G.pl[G.turn].id],over:G=>!!G.winner,
+ actors:G=>G.winner?[]:G.phase==='trade'?[G.pl[G.offer.to].id]:[G.pl[G.turn].id],over:G=>!!G.winner,saveLabel:G=>'Runde '+G.round,
  view(G,pid){const me=G.pl.findIndex(p=>p.id===pid);return{me,pl:G.pl,own:G.own,hs:G.hs,mort:G.mort,turn:G.turn,phase:G.phase,dice:G.dice,rolls:G.rolls,log:G.log,winner:G.winner,round:G.round,maxR:G.maxR,card:G.card,pot:G.pot,park:G.park,offer:G.offer,build:me>=0?buildable(G,me):[]}},
  act(G,pid,a){const i=G.pl.findIndex(p=>p.id===pid);if(G.winner||i<0)return false;const p=G.pl[i];
   if(G.phase==='trade'){if(i!==G.offer.to)return false;if(a.k==='accept'){doTrade(G);log(G,'🤝 '+p.name+' nimmt den Handel an!')}else if(a.k==='decline')log(G,'❌ '+p.name+' lehnt den Handel ab.');else return false;G.phase=G.offer.back;G.offer=null;return true}
