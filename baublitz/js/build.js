@@ -39,7 +39,7 @@ class Build {
     this.meshes = {};
     const cap = { wall0: 3600, wall1: 900, wall2: 1400, floor: 2600, ramp: 900, cone: 1600 };
     for (const g in GEO) for (const m in BB.MATS) {
-      const im = new T.InstancedMesh(GEO[g], M_(m), cap[g]);
+      const im = new T.InstancedMesh(GEO[g], M_(m), cap[g]); im.castShadow = im.receiveShadow = true;
       const white = new T.Color(1, 1, 1); for (let i = 0; i < cap[g]; i++) im.setColorAt(i, white);
       im.count = 0; im.frustumCulled = false; im.userData = { free: [], used: 0 };
       im.instanceColor.setUsage(T.DynamicDrawUsage); im.instanceMatrix.setUsage(T.DynamicDrawUsage);

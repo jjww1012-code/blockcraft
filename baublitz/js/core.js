@@ -1,6 +1,12 @@
 /* BAUBLITZ – Kern: Konstanten, Zufall, Rauschen, Sound, Eingabe */
 'use strict';
 const BB = window.BB = {};
+/* Farben werden als sRGB angegeben und für die lineare Lichtberechnung umgerechnet */
+(() => { const C = THREE.Color.prototype, sh = C.setHex, ss = C.setStyle; let d = 0;
+  C.setHex = function (h) { sh.call(this, h); if (!d) this.convertSRGBToLinear(); return this; };
+  C.setStyle = function (s) { d++; try { ss.call(this, s); } finally { d--; } if (!d) this.convertSRGBToLinear(); return this; };
+  C.setSRGB = function (r, g, b) { this.setRGB(r, g, b); return this.convertSRGBToLinear(); };
+})();
 BB.G = 4;          // Rastergröße (Breite einer Bau-Zelle)
 BB.H = 4;          // Höhe einer Etage
 BB.PI = Math.PI;

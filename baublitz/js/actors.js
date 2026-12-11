@@ -110,6 +110,7 @@ class Actor {
     if (this.state === 'ground' && !this.building) M.setWeapon(C, w ? (w.k === 'w' ? w.w : w.h) : null, w ? (w.r | 0) : 0);
     else M.setWeapon(C, null, 0);
     const mode = this.state === 'bus' ? 'bus' : this.state === 'sky' ? 'sky' : this.state === 'glide' ? 'glide' : (this.dance ? 'dance' : 'ground');
+    { const gi = this.glider.userData.inner; if (gi) { this.gT = this.glider.visible ? Math.min(1, (this.gT || 0) + dt * 2.2) : 0; const e = 1 - Math.pow(1 - this.gT, 3); gi.scale.set(.25 + .75 * e, .15 + .85 * e, .6 + .4 * e); gi.rotation.z = BB.lerp(gi.rotation.z, BB.clamp(-(this.turnRate || 0) * .25, -.35, .35), Math.min(1, dt * 4)); } }
     M.animChar(C, { spd: this.state === 'ground' ? this.spd : 0, ground: this.grounded, crouch: this.crouch, mode, pitch: this.pitch, build: this.building, t: this.t }, dt);
     this.shadow.visible = this.state === 'ground' || this.state === 'glide';
     if (this.shadow.visible && this._W) { const g = Math.max(this._W.h(this.pos.x, this.pos.z), this._B ? this._B.ground(this.pos.x, this.pos.z, .1, this.pos.y + .1, .2) : -1e9); this.shadow.position.set(this.pos.x, g + .06, this.pos.z); const k = BB.clamp(1 - (this.pos.y - g) / 12, .2, 1); this.shadow.scale.setScalar(k); }

@@ -41,12 +41,17 @@ class World {
   }
   outside(x, z) { return Math.abs(x) > this.lim || Math.abs(z) > this.lim; }
   buildTerrainMesh(colorFn) {
-    const N = this.N, N1 = N + 1, pos = new Float32Array(N * N * 6 * 3), col = new Float32Array(N * N * 6 * 3);
-    let o = 0; const c = new T.Color();
-    const put = (i, j) => { const x = this.x0 + i * G, z = this.x0 + j * G, y = this.hm[j * N1 + i]; pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; colorFn(x, y, z, i, j, c); col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b; o++; };
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { put(i, j); put(i, j + 1); put(i + 1, j); put(i + 1, j + 1); put(i + 1, j); put(i, j + 1); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const m = new T.Mesh(g, M.vcMatFlat); m.receiveShadow = true; this.scene.add(m); this.terrain = m;
+    const N = this.N, N1 = N + 1, pos = new Float32Array(N1 * N1 * 3), col = new Float32Array(N1 * N1 * 3), uv = new Float32Array(N1 * N1 * 2);
+    const c = new T.Color();
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const o = j * N1 + i, x = this.x0 + i * G, z = this.x0 + j * G, y = this.hm[o];
+      pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; uv[o * 2] = x / 6; uv[o * 2 + 1] = z / 6;
+      colorFn(x, y, z, i, j, c); c.convertSRGBToLinear(); col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b;
+    }
+    const idx = new Uint32Array(N * N * 6); let k = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * N1 + i, b = a + 1, d = a + N1, e = d + 1; idx[k++] = a; idx[k++] = d; idx[k++] = b; idx[k++] = e; idx[k++] = b; idx[k++] = d; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    const m = new T.Mesh(g, M.terrainMat); m.receiveShadow = true; this.scene.add(m); this.terrain = m;
   }
   genArena() {
     this.N = 44; this.x0 = -88; this.lim = 80; this.edgeH = 0; this.water = -50;
@@ -117,20 +122,20 @@ class World {
     // Farben
     const cn = BB.makeNoise(this.seed + 5);
     this.buildTerrainMesh((x, y, z, i, j, c) => {
-      const v = cn(x / 18, z / 18) * .06;
+      const v = cn(x / 18, z / 18) * .07, v2 = cn(x / 60 + 9, z / 60) * .08;
       let inPoi = null; for (const p of POI) if (Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) <= p.r) { inPoi = p; break; }
-      if (y < .5) c.setRGB(.86 + v, .8 + v, .6 + v);
-      else if (y < 2.2 && !inPoi) c.setRGB(.93 + v, .86 + v, .62 + v);
-      else if (inPoi && (inPoi.id === 'stadt' || inPoi.id === 'hafen')) c.setRGB(.55 + v, .57 + v, .62 + v);
-      else if (inPoi && inPoi.id === 'grube') c.setRGB(.62 + v, .58 + v, .66 + v);
-      else if (inPoi && inPoi.id === 'hof' && ((i + j) % 6 < 3)) c.setRGB(.72 + v, .6 + v, .3 + v);
-      else if (y > 30) c.setRGB(.62 + v, .63 + v, .66 + v);
-      else c.setRGB(.42 + v + y * .004, .74 + v, .36 + v * .5);
+      if (y < .5) c.setRGB(.78 + v, .7 + v, .52 + v);
+      else if (y < 2.2 && !inPoi) c.setRGB(.86 + v, .77 + v, .55 + v);
+      else if (inPoi && (inPoi.id === 'stadt' || inPoi.id === 'hafen')) c.setRGB(.44 + v, .45 + v, .48 + v);
+      else if (inPoi && inPoi.id === 'grube') c.setRGB(.52 + v, .47 + v, .55 + v);
+      else if (inPoi && inPoi.id === 'hof' && ((i + j) % 6 < 3)) c.setRGB(.62 + v, .48 + v, .26 + v);
+      else if (y > 30) c.setRGB(.52 + v, .53 + v, .55 + v);
+      else c.setRGB(.3 + v + v2 + y * .004, .56 + v + v2 * .6, .2 + v * .5);
     });
     // Wasser
-    const wg = new T.PlaneGeometry(3000, 3000, 1, 1); wg.rotateX(-Math.PI / 2);
-    const wm = new T.Mesh(wg, new T.MeshLambertMaterial({ color: 0x2b9bc6, transparent: true, opacity: .88 })); wm.position.y = 0; this.scene.add(wm); this.waterMesh = wm;
-    const sea = new T.Mesh(new T.PlaneGeometry(3000, 3000), new T.MeshLambertMaterial({ color: 0x1d6f9b })); sea.rotation.x = -Math.PI / 2; sea.position.y = -6; this.scene.add(sea);
+    const wg = new T.PlaneGeometry(9000, 9000, 1, 1); wg.rotateX(-Math.PI / 2);
+    const wm = new T.Mesh(wg, new T.MeshStandardMaterial({ color: 0x0b6fa6, roughness: .18, metalness: .05, normalMap: M.tex.waterN, normalScale: new T.Vector2(.22, .22), envMapIntensity: .6, transparent: true, opacity: .9 })); wm.receiveShadow = true; wm.position.y = 0; this.scene.add(wm); this.waterMesh = wm;
+    const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshStandardMaterial({ color: 0x0f5a86, roughness: .9 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -6; this.scene.add(sea);
     this.genPOIs(); this.genNature(); this.renderMap();
   }
   /* ---------- Requisiten ---------- */
@@ -159,7 +164,7 @@ class World {
     for (const t in by) {
       const P0 = PROPS[t], g = P0.geo(), list = by[t];
       const mat = P0.glow ? new T.MeshBasicMaterial({ vertexColors: true }) : (P0.flat ? M.vcMatFlat : M.vcMat);
-      const im = new T.InstancedMesh(g, mat, list.length);
+      const im = new T.InstancedMesh(g, mat, list.length); if (!P0.glow) { im.castShadow = true; im.receiveShadow = true; }
       list.forEach((p, i) => { p.inst = i; q.setFromAxisAngle(new T.Vector3(0, 1, 0), p.rot); v.set(p.x, p.y, p.z); s.set(p.s, p.s, p.s); m4.compose(v, q, s); im.setMatrixAt(i, m4); im.setColorAt(i, col.set(P0.tintable && p.tint || '#ffffff')); });
       this.scene.add(im); this.pmesh[t] = im;
     }
@@ -180,7 +185,7 @@ class World {
       if (p.wob <= 0) this.wobbling.delete(p);
     }
     if (this.chestSpark) { this.chestSpark.rotation.y = t * 2; }
-    if (this.waterMesh) this.waterMesh.position.y = Math.sin(t * .7) * .08;
+    if (this.waterMesh) this.waterMesh.position.y = Math.sin(t * .7) * .08; M.tex.waterN.offset.set(t * .006, t * .0045);
     if (this.blades) this.blades.rotation.z = t * .8;
     if (this.beam) this.beam.rotation.y = t * 1.2;
   }
@@ -315,7 +320,7 @@ class World {
   finishChests() {
     const nC = Math.max(1, this.chests.length), nA = Math.max(1, this.ammo.length);
     this.chestMesh = new T.InstancedMesh(M.chestGeo, M.vcMat, nC); this.chestOpenMesh = new T.InstancedMesh(M.chestOpenGeo, M.vcMat, nC);
-    this.ammoMesh = new T.InstancedMesh(M.ammoGeo, M.vcMatFlat, nA);
+    this.ammoMesh = new T.InstancedMesh(M.ammoGeo, M.vcMatFlat, nA); this.chestMesh.castShadow = this.ammoMesh.castShadow = true;
     this.chestSparkMesh = new T.InstancedMesh(new T.OctahedronGeometry(.16), M.chestGlow, nC);
     const m4 = new T.Matrix4(), q = new T.Quaternion(), Z = new T.Matrix4().makeScale(0, 0, 0);
     this.chestMesh.count = this.chests.length; this.chestOpenMesh.count = this.chests.length; this.chestSparkMesh.count = this.chests.length; this.ammoMesh.count = this.ammo.length;

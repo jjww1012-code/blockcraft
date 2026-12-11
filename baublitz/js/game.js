@@ -45,26 +45,44 @@ class Match {
   local(a) { return a && a.local; }
   /* ---------- Szene ---------- */
   setupScene() {
-    const S = this.scene, sky = this.mode.arena ? 0x9ad7ff : 0xa8dcff;
-    S.background = new T.Color(sky); S.fog = new T.Fog(sky, 160, 560);
-    const sk = new T.Mesh(new T.SphereGeometry(1400, 24, 12), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new T.Color(0x4fa3ff) }, b: { value: new T.Color(0xcdeeff) }, c: { value: new T.Color(0xffe4c2) } },
+    const S = this.scene, sky = 0xbfe3ff, hq = this.app.SET.q >= 2;
+    S.background = new T.Color(sky); S.fog = new T.FogExp2(new T.Color(0xc6e4f7), this.mode.arena ? .003 : .0011);
+    this.sunDir = new T.Vector3(.45, .62, .32).normalize();
+    const sk = new T.Mesh(new T.SphereGeometry(1400, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new T.Color(0x3d8bf0) }, mid: { value: new T.Color(0x9fd2ff) }, hor: { value: new T.Color(0xe9f4ff) }, gnd: { value: new T.Color(0xcfe6f2) }, sun: { value: this.sunDir } },
       vertexShader: 'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform vec3 a,b,c;varying vec3 vp;void main(){float h=vp.y;vec3 col=h>0.?mix(b,a,pow(h,.6)):mix(b,c,min(1.,-h*4.));gl_FragColor=vec4(col,1.);}' }));
+      fragmentShader: `uniform vec3 top,mid,hor,gnd,sun;varying vec3 vp;
+        void main(){vec3 d=normalize(vp);float h=d.y;
+          vec3 col=h>0.?mix(mid,top,pow(clamp(h,0.,1.),.7)):gnd;
+          col=mix(col,hor,pow(1.-abs(h),12.)*.9);
+          float sd=max(dot(d,sun),0.);
+          col+=vec3(1.,.86,.62)*pow(sd,8.)*.35+vec3(1.,.9,.7)*pow(sd,64.)*.6;
+          col+=vec3(1.,.97,.9)*smoothstep(.9985,.9993,sd)*6.;
+          gl_FragColor=vec4(col,1.);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }` }));
     S.add(sk); this.sky = sk;
-    S.add(new T.HemisphereLight(0xe8f4ff, 0x8a7a5a, .9));
-    const sun = new T.DirectionalLight(0xfff2dc, .85); sun.position.set(120, 200, 80); S.add(sun);
-    const sunM = new T.Mesh(new T.SphereGeometry(30, 16, 10), new T.MeshBasicMaterial({ color: 0xfff4c8, fog: false })); sunM.position.set(500, 700, 350); S.add(sunM);
-    // Wolken
-    const cg = M.merge([0, 1, 2, 3, 4].map(i => M.part(new T.IcosahedronGeometry(8 + (i % 3) * 3, 1), '#ffffff', [i * 9 - 18, (i % 2) * 3, (i % 3) * 4 - 4])));
-    const cm = new T.InstancedMesh(cg, new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x6a7a8a, fog: false, flatShading: true }), 26);
+    try { const pm = new T.PMREMGenerator(this.app.R), es = new T.Scene(); es.add(sk.clone()); this.envRT = pm.fromScene(es, 0, 1, 3000); S.environment = this.envRT.texture; pm.dispose(); } catch (e) { }
+    const hemi = new T.HemisphereLight(0xcfe8ff, 0x6f8a52, .45); S.add(hemi);
+    const sun = new T.DirectionalLight(0xfff0d6, 2.4); sun.position.copy(this.sunDir).multiplyScalar(150);
+    sun.castShadow = true; const sz = hq ? 2048 : 1024; sun.shadow.mapSize.set(sz, sz);
+    const sc = sun.shadow.camera; sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 10; sc.far = 400;
+    sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
+    S.add(sun); S.add(sun.target); this.sun = sun;
+    // Wolken: weiche, zusammengesetzte Kugelhaufen
+    const cparts = []; const cr = BB.rng(91);
+    for (let i = 0; i < 14; i++) { const a = cr() * 6.28, d = cr() * 14, rr = 6 + cr() * 7; cparts.push(M.part(new T.IcosahedronGeometry(rr, 2), '#ffffff', [Math.cos(a) * d * 1.6, cr() * 4 + (rr > 9 ? 2 : 0), Math.sin(a) * d * .8], [0, 0, 0], [1, .72, 1])); }
+    const cg = M.merge(cparts);
+    const cm = new T.InstancedMesh(cg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0x8fa3b8, emissiveIntensity: .55, fog: false }), 22);
     const r = BB.rng(this.cfg.seed + 3), m4 = new T.Matrix4();
-    for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 150 + r() * 650; m4.compose(new T.Vector3(Math.cos(a) * d, 150 + r() * 60, Math.sin(a) * d), new T.Quaternion().setFromEuler(new T.Euler(0, r() * 6, 0)), new T.Vector3(1 + r(), .6 + r() * .4, 1 + r())); cm.setMatrixAt(i, m4); }
+    for (let i = 0; i < 22; i++) { cm.setColorAt(i, new T.Color(1, 1, 1)); const a = r() * 6.28, d = 180 + r() * 700; m4.compose(new T.Vector3(Math.cos(a) * d, 170 + r() * 90, Math.sin(a) * d), new T.Quaternion().setFromEuler(new T.Euler(0, r() * 6, 0)), new T.Vector3(1 + r() * 1.2, .7 + r() * .5, 1 + r())); cm.setMatrixAt(i, m4); }
     S.add(cm); this.clouds = cm;
     // Zone
     const zg = new T.CylinderGeometry(1, 1, 1, 64, 1, true); zg.translate(0, .5, 0);
     this.zoneMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, uniforms: { t: { value: 0 } },
       vertexShader: 'varying vec2 vu;varying float vy;varying vec3 wp;void main(){vu=uv;vec4 w=modelMatrix*vec4(position,1.);vy=w.y;wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'uniform float t;varying vec2 vu;varying float vy;varying vec3 wp;void main(){float fd=1.-smoothstep(140.,460.,distance(wp,cameraPosition));float s=sin(vu.x*400.+vy*.15-t*2.)*.5+.5;float l=smoothstep(.0,.5,sin(vy*.08+t*1.3+vu.x*60.)*.5+.5);vec3 c=mix(vec3(.38,.95,1.),vec3(.75,.55,1.),l);gl_FragColor=vec4(c,(.14+s*.08)*fd);}' });
+      fragmentShader: 'uniform float t;varying vec2 vu;varying float vy;varying vec3 wp;void main(){float fd=1.-smoothstep(140.,460.,distance(wp,cameraPosition));float s=sin(vu.x*400.+vy*.15-t*2.)*.5+.5;float l=smoothstep(.0,.5,sin(vy*.08+t*1.3+vu.x*60.)*.5+.5);vec3 c=mix(vec3(.38,.95,1.),vec3(.75,.55,1.),l);gl_FragColor=vec4(c,(.14+s*.08)*fd);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}' });
     this.zoneMesh = new T.Mesh(zg, this.zoneMat); this.zoneMesh.visible = false; this.zoneMesh.renderOrder = 3; S.add(this.zoneMesh);
     // Partikel
     this.partGeo = new T.BoxGeometry(.16, .16, .16);
@@ -725,6 +743,7 @@ class Match {
     this.build.update(dt); this.world.update(dt, this.t);
     this.itemsUpdate(dt); this.rocketsUpdate(dt); this.fxUpdate(dt);
     this.zoneMat.uniforms.t.value = this.t;
+    if (this.sun) { const f = this.app.cam.position, st = 2; const fx = Math.round(f.x / st) * st, fz = Math.round(f.z / st) * st, fy = Math.max(0, Math.round(f.y / st) * st - 6); this.sun.target.position.set(fx, fy, fz); this.sun.position.set(fx + this.sunDir.x * 150, fy + this.sunDir.y * 150, fz + this.sunDir.z * 150); this.sun.target.updateMatrixWorld(); }
     if (this.clouds) this.clouds.rotation.y += dt * .004;
     this.netTick(dt);
   }
