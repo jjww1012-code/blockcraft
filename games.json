@@ -18,6 +18,25 @@
   "badge": ""
  },
  {
+  "id": "baublitz",
+  "title": "Baublitz",
+  "emoji": "⚡",
+  "path": "baublitz/",
+  "desc": "Spring aus dem Wolkenwal auf die Funkelinsel, sammle Waffen, baue Wände und Rampen und sei der Letzte! Mit 1-gegen-1- und 2-gegen-2-Bauschlacht, Bots und Online-Räumen.",
+  "players": "1–20 Spieler",
+  "tags": [
+   "3D",
+   "Online",
+   "Bauen",
+   "Action"
+  ],
+  "colors": [
+   "#ffcf3f",
+   "#ff7a3d"
+  ],
+  "badge": "Neu"
+ },
+ {
   "id": "ki-labor",
   "title": "KI-Labor",
   "emoji": "🧠",
