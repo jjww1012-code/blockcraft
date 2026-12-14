@@ -3,7 +3,7 @@
 (() => {
 const T = THREE, $ = id => document.getElementById(id), I = BB.input, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
-const SET = Object.assign({ sens: 1, q: I.touch ? 1 : 2, diff: 1, mode: 'solo', skin: 0, style: 0, tsens: 1 }, store.get('bb_set', {}));
+const SET = Object.assign({ sens: 1, q: I.touch ? 1 : 2, diff: 0, aa: I.touch ? 2 : 1, mode: 'solo', skin: 0, style: 0, tsens: 1 }, store.get('bb_set', {}));
 const STATS = Object.assign({ games: 0, wins: 0, kills: 0, xp: 0 }, store.get('bb_stats', {}));
 const saveSet = () => store.set('bb_set', SET), saveStats = () => store.set('bb_stats', STATS);
 const lvl = () => 1 + Math.floor(STATS.xp / 1000);
@@ -108,6 +108,8 @@ const PANELS = {
     <button class="pri" id="createB">➕ Raum erstellen</button><h3>Beitreten</h3><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" style="text-transform:uppercase;letter-spacing:6px;text-align:center"><button class="pri" id="joinB" style="flex:.6">Los</button></div><div class="mut" id="onErr"></div>`,
   set: () => `<h3>Maus-Empfindlichkeit</h3><input type="range" id="sensIn" min=".3" max="2.5" step=".05" value="${SET.sens}">
     <h3>Touch-Empfindlichkeit</h3><input type="range" id="tsensIn" min=".3" max="2.5" step=".05" value="${SET.tsens}">
+    <h3>Zielhilfe</h3><div class="row" id="aas">${['Aus', 'Normal', 'Stark'].map((n, i) => `<button data-aa="${i}" class="${SET.aa === i ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="mut">Die Zielhilfe bremst dein Fadenkreuz auf Gegnern und zieht es beim Zielen sanft auf sie.</div>
     <h3>Grafik</h3><div class="row" id="qs">${['', 'Schnell', 'Normal', 'Schön'].map((n, i) => i ? `<button data-q="${i}" class="${SET.q === i ? 'on' : ''}">${n}</button>` : '').join('')}</div>
     <h3>Ton</h3><div class="row"><button id="muteB">${K.muted ? '🔇 Aus' : '🔊 An'}</button></div>
     <div class="mut">Statistik: ${STATS.games} Spiele · ${STATS.wins} Siege · ${STATS.kills} Ausschaltungen</div>`,
@@ -121,10 +123,11 @@ function renderPanel() {
 }
 $('lTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; BB.snd('click'); renderPanel(); };
 $('lPanel').addEventListener('click', e => {
-  const t = e.target.closest('[data-m],[data-d],[data-s],[data-q],button');
+  const t = e.target.closest('[data-m],[data-d],[data-s],[data-q],[data-aa],button');
   if (!t) return;
   if (t.dataset.m) { if (party && !party.isHost) return K.toast('Nur der Host wählt den Modus.'); SET.mode = t.dataset.m; saveSet(); BB.snd('click'); renderPanel(); if (party && party.isHost) party.send({ L: 'mode', m: SET.mode }); return; }
   if (t.dataset.d) { SET.diff = +t.dataset.d; saveSet(); BB.snd('click'); renderPanel(); return; }
+  if (t.dataset.aa) { SET.aa = +t.dataset.aa; saveSet(); BB.snd('click'); renderPanel(); return; }
   if (t.dataset.q) { SET.q = +t.dataset.q; saveSet(); fit(); BB.snd('click'); renderPanel(); return; }
   if (t.dataset.s != null) { SET.skin = +t.dataset.s; SET.style = t.dataset.st != null ? +t.dataset.st : (SET.skin === +t.dataset.s ? SET.style : 0); if (SET.style > 2) SET.style = 0; saveSet(); BB.snd('click'); renderPanel(); syncParty(); renderParty(); return; }
   if (t.id === 'danceB') { danceT = 6; BB.snd('ready'); }
@@ -360,24 +363,57 @@ function drawMap(c, full) {
   if (me.state !== 'bus') { const [u, v] = P(me.pos.x, me.pos.z); x.save(); x.translate(u, v); x.rotate(-me.yaw + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); const s = full ? 14 : 11; x.moveTo(0, -s); x.lineTo(s * .7, s * .8); x.lineTo(0, s * .4); x.lineTo(-s * .7, s * .8); x.closePath(); x.fill(); x.stroke(); x.restore(); }
 }
 /* ---------- Eingabe pro Bild ---------- */
+/* Zielhilfe: Fadenkreuz wird auf Gegnern langsamer, wird beim Zielen/Bewegen sanft zum Gegner gezogen und springt beim Anvisieren auf ihn */
+const AA = { slow: 1, tgt: null, vis: false, chk: 0, prevAim: false };
+function aimAssist(dt, inp) {
+  const m = App.match, me = m.me, str = SET.aa || 0; AA.slow = 1;
+  const held = me.held, armed = held && held.k === 'w' && held.w !== 'pick';
+  const fire = I.touch ? TC.fire : I.mouse.l;
+  if (!str || !me.alive || me.state !== 'ground' || App.building || !armed || m.mode.free) { AA.tgt = null; AA.prevAim = inp.aim; return; }
+  const W = BB.WEAP[held.w], range = W.scope ? 260 : W.pellets ? 45 : 130;
+  const o = cam.position; let best = null, bestA = 9, by = 0, bp = 0;
+  const cone = (inp.aim ? .2 : .11) * (str === 2 ? 1.5 : 1);
+  for (const a of m.actors.values()) {
+    if (a === me || !a.alive || a.team === me.team || a.state === 'bus' || a.state === 'dead') continue;
+    const tx = a.pos.x - o.x, ty = a.pos.y + (a.crouch ? .85 : 1.15) - o.y, tz = a.pos.z - o.z, hd = Math.hypot(tx, tz), d = Math.hypot(hd, ty);
+    if (d > range || d < 1) continue;
+    const yw = Math.atan2(tx, tz), pt = Math.atan2(ty, hd), ang = Math.hypot(BB.angDiff(me.yaw, yw), pt - me.pitch);
+    const lim = cone + Math.min(.25, .9 / d);
+    if (ang < lim && ang < bestA) { best = a; bestA = ang; by = yw; bp = pt; }
+  }
+  if (best !== AA.tgt) { AA.tgt = best; AA.chk = 0; }
+  if (!best) { AA.prevAim = inp.aim; return; }
+  AA.chk -= dt;
+  if (AA.chk <= 0) { AA.chk = .12; const tp = new T.Vector3(best.pos.x, best.pos.y + 1.15, best.pos.z), dd = tp.clone().sub(o), L = dd.length(); dd.divideScalar(L); const h = m.ray(o.clone(), dd, L, me, { noActors: true }); AA.vis = !h.kind || h.t > L - .5; }
+  if (!AA.vis) { AA.prevAim = inp.aim; return; }
+  AA.slow = str === 2 ? .45 : .62;
+  const snap = inp.aim && !AA.prevAim && bestA < (str === 2 ? .35 : .22);
+  const moving = inp.fwd || inp.side || best.spd > 1;
+  let k = 0;
+  if (snap) k = str === 2 ? .9 : .7;
+  else if (inp.aim || fire || moving) k = Math.min(1, dt * (inp.aim ? 7 : 3.5) * (str === 2 ? 1.5 : 1) * (I.touch ? 1.4 : 1));
+  if (k) { me.yaw += BB.angDiff(me.yaw, by) * k; me.pitch += (bp - me.pitch) * k; }
+  AA.prevAim = inp.aim;
+}
 function gatherInput(dt) {
   const m = App.match, me = m.me, K2 = I.keys;
   const inp = { fwd: 0, side: 0, jump: false, crouch: false, sprint: false, aim: false };
   if (I.touch) {
     inp.fwd = -TC.stick.y; inp.side = TC.stick.x; inp.sprint = Math.hypot(TC.stick.x, TC.stick.y) > .95;
     inp.jump = TC.jump; inp.crouch = TC.crouch; inp.aim = TC.aim;
-    const s = .0042 * SET.tsens * (inp.aim ? .55 : 1);
+    const s = .0042 * SET.tsens * (inp.aim ? .55 : 1) * AA.slow;
     me.yaw -= TC.dx * s; me.pitch -= TC.dy * s; TC.dx = TC.dy = 0;
   } else if (I.locked) {
     inp.fwd = (K2.KeyW || K2.ArrowUp ? 1 : 0) - (K2.KeyS || K2.ArrowDown ? 1 : 0);
     inp.side = (K2.KeyD || K2.ArrowRight ? 1 : 0) - (K2.KeyA || K2.ArrowLeft ? 1 : 0);
     inp.jump = !!K2.Space; inp.crouch = !!(K2.KeyC || K2.ControlLeft); inp.sprint = !!(K2.ShiftLeft || K2.ShiftRight); inp.aim = I.mouse.r;
-    const s = .0021 * SET.sens * (inp.aim ? (me.held && me.held.w === 'sniper' ? .3 : .6) : 1);
+    const s = .0021 * SET.sens * (inp.aim ? (me.held && me.held.w === 'sniper' ? .3 : .6) : 1) * AA.slow;
     me.yaw -= I.mouse.dx * s; me.pitch -= I.mouse.dy * s;
   }
   I.mouse.dx = I.mouse.dy = 0;
   me.pitch = BB.clamp(me.pitch, -1.45, 1.45);
   if (App.building) inp.aim = false;
+  aimAssist(dt, inp);
   if (me.state === 'sky' && inp.jump && me.pos.y - m.world.h(me.pos.x, me.pos.z) < 110) inp.glide = true;
   return inp;
 }

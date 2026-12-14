@@ -9,7 +9,7 @@ BB.MODES = {
   '2v2': { n: '2 gegen 2 Bauschlacht', e: '🤝', d: 'Zwei Teams, eine Arena. Wer zuerst 3 Runden gewinnt.', arena: true, team: 2, fill: 4, win: 3 },
   frei: { n: 'Freies Spiel', e: '🧭', d: 'Die ganze Insel nur für dich (und deine Freunde). Keine Bots, keine Zone.', br: true, team: 1, fill: 0, free: true },
 };
-BB.DIFF = [{ n: 'Leicht', aim: .085, react: .75, build: .2, acc: .55 }, { n: 'Mittel', aim: .05, react: .45, build: .45, acc: .75 }, { n: 'Schwer', aim: .028, react: .25, build: .75, acc: .9 }];
+BB.DIFF = [{ n: 'Leicht', aim: .15, react: 1.2, build: .15, acc: .45, pdmg: .4, burst: .45 }, { n: 'Mittel', aim: .09, react: .75, build: .35, acc: .65, pdmg: .65, burst: .7 }, { n: 'Schwer', aim: .045, react: .35, build: .7, acc: .9, pdmg: 1, burst: 1 }];
 const WEAP_W = [['ar', 26], ['shotgun', 22], ['smg', 18], ['pistol', 14], ['sniper', 8], ['rocket', 4]];
 const HEAL_W = [['pflaster', 30], ['schildklein', 30], ['schild', 14], ['medikit', 12]];
 const AMMO_N = { leicht: 36, mittel: 30, schwer: 6, schrot: 8, rakete: 2 };
@@ -344,6 +344,7 @@ class Match {
     if (!t.alive || this.phase === 'end' || (this.roundOver)) return;
     if (w !== 'zone' && w !== 'fall') { t.lastHit = this.t; t.lastBy = by ? by.id : null; if (t.bot) t.ai.attacker = by; }
     let d = dmg;
+    if (by && by.bot && !t.bot && w !== 'zone' && w !== 'fall') d *= this.diff.pdmg || 1;
     if (w !== 'zone' && w !== 'fall' && t.sh > 0) { const s = Math.min(t.sh, d); t.sh -= s; d -= s; }
     t.hp -= d;
     if (t === this.me) { this.app.hurt(by); BB.snd('hurt'); }
@@ -356,6 +357,7 @@ class Match {
     t.place = this.aliveTeams().length + (this.aliveTeams().includes(t.team) ? 0 : 1);
     const killer = by && this.actors.get(by.id || by);
     if (killer && killer !== t) killer.kills++;
+    if (killer && killer !== t && killer.alive && !this.mode.arena) { let h = 50; const hp = Math.min(h, 100 - killer.hp); killer.hp += hp; h -= hp; killer.sh = Math.min(100, killer.sh + h); if (killer === this.me) this.app.toast('💚 +50 Leben/Schild für die Ausschaltung!', 1500); }
     this.addFeed(killer, t, w);
     for (let i = 0; i < 14; i++) this.spark(new T.Vector3(t.pos.x, t.pos.y + 1, t.pos.z), BB.SKINS[t.skin].styles[t.style].a, 1, 6);
     if (killer === this.me && t !== this.me) { BB.snd('elim'); this.app.elimMsg(t); }
@@ -598,7 +600,8 @@ class Match {
             const ae = D.aim * (1 + d / 60) * (t.spd > 3 ? 1.4 : 1);
             const yaw = b.yaw + (Math.random() - .5) * 2 * ae, pit = b.pitch + (Math.random() - .5) * 2 * ae;
             const cp = Math.cos(pit), aim = { o: new T.Vector3(b.pos.x, b.headY(), b.pos.z), d: new T.Vector3(Math.sin(yaw) * cp, Math.sin(pit), Math.cos(yaw) * cp) };
-            if (BB.WEAP[held.w].auto || Math.random() < dt * 8) this.fire(b, aim, { aim: d > 20 });
+            A.burstT = (A.burstT || 0) - dt; if (A.burstT < -.9) A.burstT = .9 * D.burst;
+            if (A.burstT > 0 && (BB.WEAP[held.w].auto || Math.random() < dt * 8 * D.burst)) this.fire(b, aim, { aim: d > 20 });
           }
         } else if (d < 3) this.fire(b, this.aimRay(b), {});
       }
