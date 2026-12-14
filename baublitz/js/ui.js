@@ -3,7 +3,7 @@
 (() => {
 const T = THREE, $ = id => document.getElementById(id), I = BB.input, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
-const SET = Object.assign({ sens: 1, q: I.touch ? 1 : 2, diff: 0, aa: I.touch ? 2 : 1, mode: 'solo', skin: 0, style: 0, tsens: 1 }, store.get('bb_set', {}));
+const SET = Object.assign({ sens: 1, q: I.touch ? 1 : 2, diff: 0, aa: I.touch ? 2 : 1, ads: 1, scope: 1, mode: 'solo', skin: 0, style: 0, tsens: 1 }, store.get('bb_set', {}));
 const STATS = Object.assign({ games: 0, wins: 0, kills: 0, xp: 0 }, store.get('bb_stats', {}));
 const saveSet = () => store.set('bb_set', SET), saveStats = () => store.set('bb_stats', STATS);
 const lvl = () => 1 + Math.floor(STATS.xp / 1000);
@@ -93,6 +93,11 @@ function renderParty() {
   const btn = $('playBtn');
   if (party && !party.isHost) { btn.textContent = partyInfo.ready ? 'BEREIT ✓' : 'BEREIT?'; } else btn.textContent = 'SPIELEN';
 }
+/* Empfindlichkeit: Umsehen (Maus/Touch), beim Zielen und mit Zielfernrohr */
+const SENS = [['sens', '🖱️ Maus umsehen', .1, 4], ['tsens', '👆 Touch umsehen', .1, 4], ['ads', '🎯 Beim Zielen', .2, 2.5], ['scope', '🔭 Zielfernrohr', .2, 2.5]];
+function sensUI() { return '<h3>Empfindlichkeit</h3>' + SENS.filter(([k]) => I.touch ? k !== 'sens' : k !== 'tsens').map(([k, n, a, b]) => `<div class="sens"><span>${n}</span><input type="range" data-sens="${k}" min="${a}" max="${b}" step=".05" value="${SET[k]}"><b id="sv_${k}">${(+SET[k]).toFixed(2)}</b></div>`).join('') + '<div class="row"><button data-sreset="1">↺ Zurücksetzen</button></div>'; }
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.sens; if (!k) return; SET[k] = +e.target.value; saveSet(); document.querySelectorAll('#sv_' + k).forEach(x => x.textContent = SET[k].toFixed(2)); });
+document.addEventListener('click', e => { if (!e.target.closest('[data-sreset]')) return; for (const [k] of SENS) SET[k] = 1; saveSet(); document.querySelectorAll('[data-sens]').forEach(x => { x.value = 1; }); document.querySelectorAll('[id^="sv_"]').forEach(x => x.textContent = '1.00'); });
 const PANELS = {
   play: () => `<h3>Spielmodus</h3>${Object.entries(BB.MODES).map(([k, m]) => `<button class="mcard ${SET.mode === k ? 'on' : ''}" data-m="${k}"><i>${m.e}</i><div><b>${m.n}</b><span>${m.d}</span></div></button>`).join('')}
     <h3>Bot-Stärke</h3><div class="row" id="diffs">${BB.DIFF.map((d, i) => `<button data-d="${i}" class="${SET.diff === i ? 'on' : ''}">${d.n}</button>`).join('')}</div>`,
@@ -106,8 +111,7 @@ const PANELS = {
     <button id="leaveB">🚪 Raum verlassen</button>`
     : `<h3>Mit Freunden spielen</h3><div class="mut">Erstelle einen Raum und gib deinen Freunden den Code. Bis zu 8 echte Spieler, der Rest wird mit Bots gefüllt.</div>
     <button class="pri" id="createB">➕ Raum erstellen</button><h3>Beitreten</h3><div class="row"><input id="codeIn" maxlength="4" placeholder="CODE" style="text-transform:uppercase;letter-spacing:6px;text-align:center"><button class="pri" id="joinB" style="flex:.6">Los</button></div><div class="mut" id="onErr"></div>`,
-  set: () => `<h3>Maus-Empfindlichkeit</h3><input type="range" id="sensIn" min=".3" max="2.5" step=".05" value="${SET.sens}">
-    <h3>Touch-Empfindlichkeit</h3><input type="range" id="tsensIn" min=".3" max="2.5" step=".05" value="${SET.tsens}">
+  set: () => `${sensUI()}
     <h3>Zielhilfe</h3><div class="row" id="aas">${['Aus', 'Normal', 'Stark'].map((n, i) => `<button data-aa="${i}" class="${SET.aa === i ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="mut">Die Zielhilfe bremst dein Fadenkreuz auf Gegnern und zieht es beim Zielen sanft auf sie.</div>
     <h3>Grafik</h3><div class="row" id="qs">${['', 'Schnell', 'Normal', 'Schön'].map((n, i) => i ? `<button data-q="${i}" class="${SET.q === i ? 'on' : ''}">${n}</button>` : '').join('')}</div>
@@ -137,8 +141,6 @@ $('lPanel').addEventListener('click', e => {
   if (t.id === 'muteB') { K.muted = !K.muted; store.set('k_mute', K.muted); renderPanel(); }
 });
 $('lPanel').addEventListener('input', e => {
-  if (e.target.id === 'sensIn') { SET.sens = +e.target.value; saveSet(); }
-  if (e.target.id === 'tsensIn') { SET.tsens = +e.target.value; saveSet(); }
   if (e.target.id === 'nameIn') { Profile.name = e.target.value.trim().slice(0, 14) || 'Spieler'; syncParty(); renderParty(); }
 });
 /* ---------- Online-Gruppe ---------- */
@@ -334,10 +336,11 @@ I.onLock = on => { if (App.mode === 'match' && !on && $('endM').classList.contai
 function pause(on) {
   $('pauseM').classList.toggle('hide', !on);
   $('pHelp').innerHTML = I.touch ? '' : 'Klicke ins Spiel, um weiterzumachen.';
+  $('pSens').innerHTML = sensUI();
 }
+App.pause = pause;
 $('pRes').onclick = () => { pause(false); if (!I.touch) I.lock(cv); };
 $('pQuit').onclick = () => { if (App.match) { const m = App.match; if (m.me.alive && !m.mode.free && m.room) m.eliminate(m.me, null, 'leave'); } endMatch(); };
-$('pSet').onclick = () => { SET.sens = SET.sens >= 2 ? .5 : +(SET.sens + .25).toFixed(2); SET.tsens = SET.sens; saveSet(); $('pSet').textContent = '⚙️ Empfindlichkeit ' + SET.sens.toFixed(2); };
 function toggleMap() { const bm = $('bigMap'); bm.classList.toggle('hide'); if (!bm.classList.contains('hide')) drawMap(bm.querySelector('canvas'), true); }
 $('bigMap').addEventListener('pointerdown', () => $('bigMap').classList.add('hide'));
 /* ---------- Karte ---------- */
@@ -401,13 +404,13 @@ function gatherInput(dt) {
   if (I.touch) {
     inp.fwd = -TC.stick.y; inp.side = TC.stick.x; inp.sprint = Math.hypot(TC.stick.x, TC.stick.y) > .95;
     inp.jump = TC.jump; inp.crouch = TC.crouch; inp.aim = TC.aim;
-    const s = .0042 * SET.tsens * (inp.aim ? .55 : 1) * AA.slow;
+    const s = .0042 * SET.tsens * (inp.aim ? .55 * SET.ads : 1) * AA.slow;
     me.yaw -= TC.dx * s; me.pitch -= TC.dy * s; TC.dx = TC.dy = 0;
   } else if (I.locked) {
     inp.fwd = (K2.KeyW || K2.ArrowUp ? 1 : 0) - (K2.KeyS || K2.ArrowDown ? 1 : 0);
     inp.side = (K2.KeyD || K2.ArrowRight ? 1 : 0) - (K2.KeyA || K2.ArrowLeft ? 1 : 0);
     inp.jump = !!K2.Space; inp.crouch = !!(K2.KeyC || K2.ControlLeft); inp.sprint = !!(K2.ShiftLeft || K2.ShiftRight); inp.aim = I.mouse.r;
-    const s = .0021 * SET.sens * (inp.aim ? (me.held && me.held.w === 'sniper' ? .3 : .6) : 1) * AA.slow;
+    const s = .0021 * SET.sens * (inp.aim ? (me.held && me.held.w === 'sniper' ? .3 * SET.scope : .6 * SET.ads) : 1) * AA.slow;
     me.yaw -= I.mouse.dx * s; me.pitch -= I.mouse.dy * s;
   }
   I.mouse.dx = I.mouse.dy = 0;

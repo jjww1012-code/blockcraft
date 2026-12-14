@@ -344,7 +344,6 @@ class Match {
     if (!t.alive || this.phase === 'end' || (this.roundOver)) return;
     if (w !== 'zone' && w !== 'fall') { t.lastHit = this.t; t.lastBy = by ? by.id : null; if (t.bot) t.ai.attacker = by; }
     let d = dmg;
-    if (by && by.bot && !t.bot && w !== 'zone' && w !== 'fall') d *= this.diff.pdmg || 1;
     if (w !== 'zone' && w !== 'fall' && t.sh > 0) { const s = Math.min(t.sh, d); t.sh -= s; d -= s; }
     t.hp -= d;
     if (t === this.me) { this.app.hurt(by); BB.snd('hurt'); }
